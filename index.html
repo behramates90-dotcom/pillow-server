@@ -1042,27 +1042,29 @@ html #ui.home4 footer.dock #pl{height:126px;margin-top:-30px}
 
 <script>
 // sunucu eşleştirmesi: oda ekranı yok, maç dolunca başlar
-let MM=null,MMGAME=false;
-const show0=showLobby,menu0=menu,fail0=fail,after0=afterMatch,tally0=tally,room0=lobby_;
-quick=function(){NET.close();MMGAME=false;
+let pfa_MM=null,pfa_MMGAME=false;
+const pfa_show0=showLobby,pfa_menu0=menu,pfa_fail0=fail,pfa_after0=afterMatch,pfa_tally0=tally,pfa_room0=lobby_;
+quick=function(){NET.close();pfa_MMGAME=false;
 const ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/mm?m='+(S.mode??0));let done=false;
-panel('<h1>Oyuncular aranıyor</h1><h1 id="mmn">…</h1><p id="nmsg"></p><button data-b>Vazgeç</button>');
-const stop=()=>{done=true;MM=null;ws.close()};
+const N=(S.mode??0)==2?2:(S.mode??0)==3?4:10;
+panel(`<h1>Rakipler aranıyor</h1><div class="slots" style="grid-template-columns:repeat(${N==4?4:5},1fr)">${'<i></i>'.repeat(N)}</div><p id="mm">Bağlanıyor…</p><p id="nmsg"></p><button data-b>Geri</button>`);
+const fill=n=>{ui.querySelectorAll('.slots i').forEach((s,i)=>s.innerHTML=i<n?(i?AV[(i*5)%16]:av()):'');$('#mm').textContent=n+' / '+N+' oyuncu'};
+const stop=()=>{done=true;pfa_MM=null;ws.close()};
 on('[data-b]',()=>{stop();NET.close();menu()});
 ws.onclose=()=>{if(!done)fail()};
 ws.onmessage=e=>{const d=JSON.parse(e.data);
-if(d.n){$('#mmn').textContent=d.n+'/'+d.need;return}
-MMGAME=true;$('#mmn').textContent='Maç başlıyor';
-if(d.host){MM={need:d.need};hostRoom(d.host);const p=NET.peer;p.on('open',()=>ws.send('1'));
-setTimeout(()=>{if(MM&&NET.peer===p){MM=null;NET.conns.length?hostStart():quick()}},20000)}
-else{done=true;ws.close();MM={};join(d.join)}}};
-showLobby=function(){if(MM){if(MM.need&&!NET.on&&NET.conns.length>=MM.need-1){MM=null;hostStart()}return}if(!MMGAME)show0()};
-const cs0=clientStart;clientStart=function(d){MM=null;cs0(d)};
-afterMatch=function(){if(!MMGAME)after0()};
-tally=function(){if(!MMGAME)tally0()};
-fail=function(){MM=null;if(MMGAME&&!playing)return NET.close();fail0()};
-menu=function(){if(MMGAME){MMGAME=false;MM=null;NET.close()}menu0()};
-lobby_=function(){MMGAME=false;MM=null;room0()};
+if(d.n){fill(d.n);return}
+pfa_MMGAME=true;fill(N);$('#mm').textContent='Maç başlıyor';
+if(d.host){pfa_MM={need:d.need};hostRoom(d.host);const p=NET.peer;p.on('open',()=>ws.send('1'));
+setTimeout(()=>{if(pfa_MM&&NET.peer===p){pfa_MM=null;NET.conns.length?hostStart():quick()}},20000)}
+else{done=true;ws.close();pfa_MM={};join(d.join)}}};
+showLobby=function(){if(pfa_MM){if(pfa_MM.need&&!NET.on&&NET.conns.length>=pfa_MM.need-1){pfa_MM=null;hostStart()}return}if(!pfa_MMGAME)pfa_show0()};
+const pfa_cs0=clientStart;clientStart=function(d){pfa_MM=null;pfa_cs0(d)};
+afterMatch=function(){if(!pfa_MMGAME)pfa_after0()};
+tally=function(){if(!pfa_MMGAME)pfa_tally0()};
+fail=function(){pfa_MM=null;if(pfa_MMGAME&&!playing)return NET.close();pfa_fail0()};
+menu=function(){if(pfa_MMGAME){pfa_MMGAME=false;pfa_MM=null;NET.close()}pfa_menu0()};
+lobby_=function(){pfa_MMGAME=false;pfa_MM=null;pfa_room0()};
 </script>
 </body></html>
 
