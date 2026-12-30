@@ -1040,6 +1040,30 @@ html #ui.home4 footer.dock #pl{height:126px;margin-top:-30px}
 #ui .card.lb .pls{flex-wrap:wrap;margin-top:12px}
 </style>
 
+<script>
+// sunucu eşleştirmesi: oda ekranı yok, maç dolunca başlar
+let MM=null,MMGAME=false;
+const show0=showLobby,menu0=menu,fail0=fail,after0=afterMatch,tally0=tally,room0=lobby_;
+quick=function(){NET.close();MMGAME=false;
+const ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/mm?m='+(S.mode??0));let done=false;
+panel('<h1>Oyuncular aranıyor</h1><h1 id="mmn">…</h1><p id="nmsg"></p><button data-b>Vazgeç</button>');
+const stop=()=>{done=true;MM=null;ws.close()};
+on('[data-b]',()=>{stop();NET.close();menu()});
+ws.onclose=()=>{if(!done)fail()};
+ws.onmessage=e=>{const d=JSON.parse(e.data);
+if(d.n){$('#mmn').textContent=d.n+'/'+d.need;return}
+MMGAME=true;$('#mmn').textContent='Maç başlıyor';
+if(d.host){MM={need:d.need};hostRoom(d.host);const p=NET.peer;p.on('open',()=>ws.send('1'));
+setTimeout(()=>{if(MM&&NET.peer===p){MM=null;NET.conns.length?hostStart():quick()}},20000)}
+else{done=true;ws.close();MM={};join(d.join)}}};
+showLobby=function(){if(MM){if(MM.need&&!NET.on&&NET.conns.length>=MM.need-1){MM=null;hostStart()}return}if(!MMGAME)show0()};
+const cs0=clientStart;clientStart=function(d){MM=null;cs0(d)};
+afterMatch=function(){if(!MMGAME)after0()};
+tally=function(){if(!MMGAME)tally0()};
+fail=function(){MM=null;if(MMGAME&&!playing)return NET.close();fail0()};
+menu=function(){if(MMGAME){MMGAME=false;MM=null;NET.close()}menu0()};
+lobby_=function(){MMGAME=false;MM=null;room0()};
+</script>
 </body></html>
 
 <style>

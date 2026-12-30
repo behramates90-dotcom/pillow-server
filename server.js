@@ -1,19 +1,11 @@
-// Pillow Fight Arena sunucusu - 1. sürüm: oyunu yayınlar, sunucu listesi ve oyuncu sayısı tutar
+// Pillow Fight Arena sunucusu - 2. sürüm: oyunu yayınlar ve oyuncuları eşleştirir
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 
-const MAX = 10;
-const rooms = [1, 2, 3, 4].map(id => ({ id, players: new Set() }));
-const list = () => rooms.map(r => ({ id: r.id, count: r.players.size, max: MAX }));
-
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
-  if (url === '/servers') {
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-    return res.end(JSON.stringify(list()));
-  }
   if (url === '/' || url === '/index.html') {
     return fs.readFile(path.join(__dirname, 'index.html'), (err, data) => {
       res.writeHead(err ? 404 : 200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -24,16 +16,27 @@ const server = http.createServer((req, res) => {
   res.end();
 });
 
-const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });
+// eşleştirme: mod dolana kadar bekletir, sonra ilk oyuncuyu gizlice maç sahibi yapar
+const queues = {};
+const send = (ws, m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
+const wss = new WebSocketServer({ server, maxPayload: 1024 });
 wss.on('connection', (ws, req) => {
-  const id = Number(new URL(req.url, 'http://x').searchParams.get('s'));
-  const room = rooms.find(r => r.id === id);
-  if (!room || room.players.size >= MAX) return ws.close(1008, 'dolu');
-  room.players.add(ws);
-  const send = msg => room.players.forEach(p => p !== ws && p.readyState === 1 && p.send(msg));
-  ws.on('message', data => send(data.toString()));
+  const m = Number(new URL(req.url, 'http://x').searchParams.get('m'));
+  const mode = [-1, 0, 2, 3].includes(m) ? m : 0;
+  const need = mode === 2 ? 2 : mode === 3 ? 4 : 10;
+  const q = queues[mode] || (queues[mode] = new Set());
+  const update = () => q.forEach(p => send(p, { n: q.size, need }));
   ws.on('error', () => {});
-  ws.on('close', () => room.players.delete(ws));
+  ws.on('close', () => q.delete(ws) && update());
+  q.add(ws);
+  update();
+  if (q.size < need) return;
+  const [host, ...others] = q;
+  q.clear();
+  const code = String(1000 + Math.floor(Math.random() * 9000));
+  host.on('message', () => others.forEach(p => send(p, { join: code })));
+  send(host, { host: code, need });
 });
+setInterval(() => wss.clients.forEach(c => c.ping()), 25000);
 
 server.listen(process.env.PORT || 3000, () => console.log('Sunucu çalışıyor'));
