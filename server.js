@@ -1,4 +1,4 @@
-// Pillow Fight Arena sunucusu - 2. sürüm: oyunu yayınlar ve oyuncuları eşleştirir
+// Pillow Fight Arena sunucusu - 3. sürüm: oyunu yayınlar ve oyuncuları eşleştirir
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -19,7 +19,7 @@ const server = http.createServer((req, res) => {
 // eşleştirme: mod dolana kadar bekletir, sonra ilk oyuncuyu gizlice maç sahibi yapar
 const queues = {};
 const send = (ws, m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
-const wss = new WebSocketServer({ server, maxPayload: 1024 });
+const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
 wss.on('connection', (ws, req) => {
   const m = Number(new URL(req.url, 'http://x').searchParams.get('m'));
   const mode = [-1, 0, 2, 3].includes(m) ? m : 0;
@@ -33,9 +33,22 @@ wss.on('connection', (ws, req) => {
   if (q.size < need) return;
   const [host, ...others] = q;
   q.clear();
-  const code = String(1000 + Math.floor(Math.random() * 9000));
-  host.on('message', () => others.forEach(p => send(p, { join: code })));
-  send(host, { host: code, need });
+  // maç verisi sunucudan geçer: oyuncu -> maç sahibi {f}, maç sahibi -> oyuncu {t}
+  others.forEach((p, i) => {
+    p.on('message', d => host.readyState === 1 && host.send('{"f":' + (i + 1) + ',"d":' + d + '}'));
+    p.on('close', () => send(host, { f: i + 1, x: 1 }));
+  });
+  host.on('message', raw => {
+    let msg;
+    try { msg = JSON.parse(raw); } catch { return; }
+    const p = others[msg.t - 1];
+    if (!p) return;
+    if (msg.x) p.close();
+    else send(p, { d: msg.d });
+  });
+  host.on('close', () => others.forEach(p => p.close()));
+  send(host, { host: 1, need });
+  others.forEach(p => send(p, { join: 1 }));
 });
 setInterval(() => wss.clients.forEach(c => c.ping()), 25000);
 

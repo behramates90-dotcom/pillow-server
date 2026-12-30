@@ -1041,11 +1041,22 @@ html #ui.home4 footer.dock #pl{height:126px;margin-top:-30px}
 </style>
 
 <script>
+// sunucu üzerinden bağlantı (PeerJS yerine)
+function pfaPeer(ws,isHost){
+const bus=o=>{const h={};o.on=(k,f)=>{h[k]=f};o.emit=(k,v)=>h[k]&&h[k](v);return o};
+const tx=m=>ws.readyState==1&&ws.send(JSON.stringify(m));
+const conn=(peer,send,close)=>bus({peer,open:true,send,close,dataChannel:{get bufferedAmount(){return ws.bufferedAmount}}});
+return function(id){const q=bus({id:id||'oyuncu',open:true,destroy(){ws.close()},call(){return{on(){},close(){}}}}),C={};
+if(isHost)ws.onmessage=e=>{const m=JSON.parse(e.data);let c=C[m.f];if(m.x){if(c)c.emit('close');return}
+if(!c){c=C[m.f]=conn('p'+m.f,d=>tx({t:m.f,d}),()=>tx({t:m.f,x:1}));q.emit('connection',c);c.emit('open')}c.emit('data',m.d)};
+else q.connect=()=>{const c=conn('sahip',tx,()=>ws.close());ws.onmessage=e=>c.emit('data',JSON.parse(e.data).d);ws.onclose=()=>c.emit('close');setTimeout(()=>c.emit('open'));return c};
+if(isHost)ws.onclose=()=>q.emit('error',{type:'network'});
+setTimeout(()=>q.emit('open'));return q}}
 // sunucu eşleştirmesi: oda ekranı yok, maç dolunca başlar
 let pfa_MM=null,pfa_MMGAME=false;
 const pfa_show0=showLobby,pfa_menu0=menu,pfa_fail0=fail,pfa_after0=afterMatch,pfa_tally0=tally,pfa_room0=lobby_;
 quick=function(){NET.close();pfa_MMGAME=false;
-const ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/mm?m='+(S.mode??0));let done=false;
+const ws=new WebSocket('wss://pillow-server.onrender.com/mm?m='+(S.mode??0));let done=false;
 const N=(S.mode??0)==2?2:(S.mode??0)==3?4:10;
 panel(`<h1>Rakipler aranıyor</h1><div class="slots" style="grid-template-columns:repeat(${N==4?4:5},1fr)">${'<i></i>'.repeat(N)}</div><p id="mm">Bağlanıyor…</p><p id="nmsg"></p><button data-b>Geri</button>`);
 const fill=n=>{ui.querySelectorAll('.slots i').forEach((s,i)=>s.innerHTML=i<n?(i?AV[(i*5)%16]:av()):'');$('#mm').textContent=n+' / '+N+' oyuncu'};
@@ -1055,14 +1066,17 @@ ws.onclose=()=>{if(!done)fail()};
 ws.onmessage=e=>{const d=JSON.parse(e.data);
 if(d.n){fill(d.n);return}
 pfa_MMGAME=true;fill(N);$('#mm').textContent='Maç başlıyor';
-if(d.host){pfa_MM={need:d.need};hostRoom(d.host);const p=NET.peer;p.on('open',()=>ws.send('1'));
+done=true;const P0=window.Peer;window.Peer=pfaPeer(ws,!!d.host);
+if(d.host){pfa_MM={need:d.need};hostRoom('0000');const p=NET.peer;
 setTimeout(()=>{if(pfa_MM&&NET.peer===p){pfa_MM=null;NET.conns.length?hostStart():quick()}},20000)}
-else{done=true;ws.close();pfa_MM={};join(d.join)}}};
+else{pfa_MM={};join('0000')}
+window.Peer=P0}};
 showLobby=function(){if(pfa_MM){if(pfa_MM.need&&!NET.on&&NET.conns.length>=pfa_MM.need-1){pfa_MM=null;hostStart()}return}if(!pfa_MMGAME)pfa_show0()};
 const pfa_cs0=clientStart;clientStart=function(d){pfa_MM=null;pfa_cs0(d)};
 afterMatch=function(){if(!pfa_MMGAME)pfa_after0()};
 tally=function(){if(!pfa_MMGAME)pfa_tally0()};
-fail=function(){pfa_MM=null;if(pfa_MMGAME&&!playing)return NET.close();pfa_fail0()};
+fail=function(){pfa_MM=null;if(pfa_MMGAME&&ui.classList.contains('result'))return NET.close();pfa_fail0()};
+const pfa_vj=voiceJoin;voiceJoin=function(a){if(!pfa_MMGAME)pfa_vj(a)};
 menu=function(){if(pfa_MMGAME){pfa_MMGAME=false;pfa_MM=null;NET.close()}pfa_menu0()};
 lobby_=function(){pfa_MMGAME=false;pfa_MM=null;pfa_room0()};
 </script>
